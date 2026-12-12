@@ -45,18 +45,18 @@ def _render_sync(photo: bytes, filename: str, template_id: str, template_video: 
         client = Client(token=settings.magic_hour_api_key)
         try:
             result = client.v1.face_swap.generate(
-            assets={
-                "image_file_path": str(photo_path),
-                "video_file_path": str(video_path),
-                "video_source": "file",
-                "face_swap_mode": "all-faces",
-            },
-            start_seconds=0,
-            end_seconds=duration,
-            name=f"Mitsu - {template_id}",
-            wait_for_completion=True,
-            download_outputs=True,
-            download_directory=str(output_dir),
+                assets={
+                    "image_file_path": str(photo_path),
+                    "video_file_path": str(video_path),
+                    "video_source": "file",
+                    "face_swap_mode": "all-faces",
+                },
+                start_seconds=0,
+                end_seconds=duration,
+                name=f"Mitsu - {template_id}",
+                wait_for_completion=True,
+                download_outputs=True,
+                download_directory=str(output_dir),
             )
         except Exception as exc:
             error_text = str(exc)
