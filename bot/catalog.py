@@ -1,9 +1,33 @@
 import json
+import re
 from pathlib import Path
 
+CATALOG_PATH = Path("templates/catalog.json")
+ID_PATTERN = re.compile(r"^[a-z0-9_-]{2,40}$")
+
+
 def all_templates():
-    data = json.loads(Path("templates/catalog.json").read_text(encoding="utf-8"))
+    data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     return [item for item in data if item.get("enabled")]
+
 
 def get_template(template_id):
     return next((x for x in all_templates() if x["id"] == template_id), None)
+
+
+def add_template(template_id: str, title: str, description: str, filename: str):
+    if not ID_PATTERN.fullmatch(template_id):
+        raise ValueError("ID: только латинские буквы, цифры, дефис и подчёркивание (2–40 символов)")
+    data = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+    if any(item["id"] == template_id for item in data):
+        raise ValueError("Шаблон с таким ID уже существует")
+    data.append({
+        "id": template_id,
+        "title": title[:64],
+        "description": description[:160],
+        "file": filename,
+        "enabled": True,
+    })
+    temporary = CATALOG_PATH.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(CATALOG_PATH)
