@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.*
 import android.graphics.Color
-import androidx.core.app.ActivityCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -62,10 +61,10 @@ class MainActivity : Activity() {
         val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         val missing = permissions.filter {
-            ActivityCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 77); return
+            requestPermissions(missing.toTypedArray(), 77); return
         }
         if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
             status.text = "Не найден системный сервис распознавания речи."; return
