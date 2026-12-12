@@ -2,7 +2,10 @@ package ru.mitsu.aiphone
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent\nimport android.content.BroadcastReceiver\nimport android.content.Context\nimport android.content.IntentFilter
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.*
@@ -47,7 +50,8 @@ class MainActivity : Activity() {
             text = "Добавить контакт"; setOnClickListener { addContactDialog() }
         }
         val hint = TextView(this).apply {
-            text = "Команда: «Мицу» → сигнал → «Позвони Ивану».\\nЗвонок откроется в стандартной звонилке."
+            text = "Команда: «Мицу» → сигнал → «Позвони Ивану».\
+Звонок откроется в стандартной звонилке."
             setTextColor(Color.LTGRAY); setPadding(0, 14, 0, 18)
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
