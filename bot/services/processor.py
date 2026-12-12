@@ -1,24 +1,70 @@
-import aiohttp
+import asyncio
+import os
+import tempfile
+from pathlib import Path
+
+from magic_hour import Client
+
 from bot.config import settings
 
 
+def _render_sync(photo: bytes, filename: str, template_id: str, template_video: bytes) -> bytes:
+    if not settings.magic_hour_api_key:
+        raise RuntimeError("Не задан MAGIC_HOUR_API_KEY в настройках сервера.")
+
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png", ".webp"}:
+        suffix = ".jpg"
+
+    with tempfile.TemporaryDirectory(prefix="mitsu-face-swap-") as workdir:
+        work = Path(workdir)
+        photo_path = work / f"source{suffix}"
+        video_path = work / f"{template_id}.mp4"
+        output_dir = work / "output"
+        output_dir.mkdir()
+
+        photo_path.write_bytes(photo)
+        video_path.write_bytes(template_video)
+
+        client = Client(token=settings.magic_hour_api_key)
+        result = client.v1.face_swap.generate(
+            assets={
+                "image_file_path": str(photo_path),
+                "video_file_path": str(video_path),
+                "video_source": "file",
+                "face_swap_mode": "all-faces",
+            },
+            start_seconds=0,
+            name=f"Mitsu - {template_id}",
+            wait_for_completion=True,
+            download_outputs=True,
+            download_directory=str(output_dir),
+        )
+
+        if result.status != "complete":
+            error = getattr(result, "error", None)
+            message = getattr(error, "message", None) if error else None
+            raise RuntimeError(message or f"Magic Hour завершил задачу со статусом: {result.status}")
+
+        paths = getattr(result, "downloaded_paths", None) or []
+        if isinstance(paths, (str, Path)):
+            paths = [paths]
+        for output_path in paths:
+            candidate = Path(output_path)
+            if candidate.is_file():
+                data = candidate.read_bytes()
+                if data:
+                    return data
+
+        # SDK downloads can return paths relative to the download directory.
+        for candidate in output_dir.rglob("*"):
+            if candidate.is_file() and candidate.suffix.lower() == ".mp4":
+                data = candidate.read_bytes()
+                if data:
+                    return data
+
+        raise RuntimeError("Magic Hour завершил обработку, но готовый MP4 не найден.")
+
+
 async def render(photo: bytes, filename: str, template_id: str, template_video: bytes) -> bytes:
-    if not settings.video_api_url:
-        raise RuntimeError("AI-сервис не настроен: задайте VIDEO_API_URL")
-    headers = {"Authorization": f"Bearer {settings.video_api_token}"} if settings.video_api_token else {}
-    form = aiohttp.FormData()
-    form.add_field("photo", photo, filename=filename, content_type="image/jpeg")
-    form.add_field("template_id", template_id)
-    form.add_field("template", template_video, filename=f"{template_id}.mp4", content_type="video/mp4")
-    timeout = aiohttp.ClientTimeout(total=settings.timeout)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(settings.video_api_url, data=form, headers=headers) as response:
-            if response.status >= 400:
-                raise RuntimeError(f"AI API HTTP {response.status}: {(await response.text())[:400]}")
-            content_type = response.headers.get("Content-Type", "")
-            if "video/" not in content_type and "octet-stream" not in content_type:
-                raise RuntimeError("AI API должен вернуть MP4 в теле ответа")
-            result = await response.read()
-            if not result:
-                raise RuntimeError("AI API вернул пустой файл")
-            return result
+    return await asyncio.to_thread(_render_sync, photo, filename, template_id, template_video)
