@@ -26,7 +26,7 @@ class Settings:
     timeout: int = int(os.getenv("VIDEO_API_TIMEOUT", "180"))
     max_photo_mb: int = int(os.getenv("MAX_PHOTO_MB", "15"))
     admin_ids: frozenset[int] = _admin_ids()
-    max_template_mb: int = int(os.getenv("MAX_TEMPLATE_MB", "50"))
+    max_template_mb: int = int(os.getenv("MAX_TEMPLATE_MB", "20"))
 
 
 settings = Settings()
