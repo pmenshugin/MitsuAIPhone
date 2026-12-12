@@ -156,7 +156,11 @@ async def photo(message: Message):
     try:
         video = await render(buffer.getvalue(), "photo.jpg", template_id, template_video)
         await message.answer_video(BufferedInputFile(video, filename="result.mp4"), caption="Готово!")
-    except Exception:
-        await message.answer("Не удалось создать видео. Проверь подключение AI-сервиса и попробуй позже.")
+    except Exception as exc:
+        error_text = str(exc)
+        if "недостаточно кредитов" in error_text.lower():
+            await message.answer(error_text[:3500])
+        else:
+            await message.answer("Не удалось создать видео. Попробуй позже.\nПодробности: " + error_text[:1500])
     finally:
         await status.delete()
