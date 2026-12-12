@@ -2,7 +2,7 @@ package ru.mitsu.aiphone
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
+import android.content.Intent\nimport android.content.BroadcastReceiver\nimport android.content.Context\nimport android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.*
@@ -14,6 +14,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("contacts", MODE_PRIVATE) }
     private lateinit var status: TextView
     private lateinit var list: LinearLayout
+    private var statusReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +57,27 @@ class MainActivity : Activity() {
         renderContacts()
     }
 
+    override fun onResume() {
+        super.onResume()
+        status.text = getSharedPreferences("mitsu_diagnostics", MODE_PRIVATE)
+            .getString("status", "Мицу готова к запуску") ?: "Мицу готова к запуску"
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                status.text = intent?.getStringExtra(MitsuListeningService.EXTRA_STATUS) ?: status.text
+            }
+        }
+        statusReceiver = receiver
+        val filter = IntentFilter(MitsuListeningService.ACTION_STATUS)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+    }
+
+    override fun onPause() {
+        statusReceiver?.let { unregisterReceiver(it) }
+        statusReceiver = null
+        super.onPause()
+    }
+
     private fun requestAndStart() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             // Notification permission is optional for a foreground service on Android 13+.
@@ -90,7 +112,7 @@ class MainActivity : Activity() {
             val serviceIntent = Intent(this, MitsuListeningService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
             else startService(serviceIntent)
-            status.text = "Мицу ожидает ключевое слово"
+            status.text = "Служба запущена. Проверяю распознавание…"
         } catch (e: Exception) {
             status.text = "Не удалось запустить Мицу: ${e.localizedMessage ?: "ошибка службы"}"
         }
