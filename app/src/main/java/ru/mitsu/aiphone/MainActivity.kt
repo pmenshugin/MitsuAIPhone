@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.*
 import android.graphics.Color
@@ -47,7 +46,7 @@ class MainActivity : Activity() {
             text = "Добавить контакт"; setOnClickListener { addContactDialog() }
         }
         val hint = TextView(this).apply {
-            text = "Команда: «Мицу» → сигнал → «Позвони Ивану».\nЗвонок откроется в стандартной звонилке."
+            text = "Команда: «Мицу» → сигнал → «Позвони Ивану».\\nЗвонок откроется в стандартной звонилке."
             setTextColor(Color.LTGRAY); setPadding(0, 14, 0, 18)
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -58,20 +57,43 @@ class MainActivity : Activity() {
     }
 
     private fun requestAndStart() {
-        val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-        val missing = permissions.filter {
-            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            // Notification permission is optional for a foreground service on Android 13+.
+            // Do not make microphone startup depend on the user accepting it.
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_AUDIO)
+            return
         }
-        if (missing.isNotEmpty()) {
-            requestPermissions(missing.toTypedArray(), 77); return
+        startListeningService()
+    }
+
+    @Deprecated("Deprecated in Android 6.0; retained for compatibility with the minSdk")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQUEST_AUDIO) return
+        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startListeningService()
+        } else {
+            status.text = "Для работы Мицу необходимо разрешить доступ к микрофону."
         }
+    }
+
+    private fun startListeningService() {
         if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
-            status.text = "Не найден системный сервис распознавания речи."; return
+            status.text = "Не найден системный сервис распознавания речи."
+            return
         }
-        if (Build.VERSION.SDK_INT >= 26) startForegroundService(Intent(this, MitsuListeningService::class.java))
-        else startService(Intent(this, MitsuListeningService::class.java))
-        status.text = "Мицу ожидает ключевое слово"
+        try {
+            val serviceIntent = Intent(this, MitsuListeningService::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            status.text = "Мицу ожидает ключевое слово"
+        } catch (e: Exception) {
+            status.text = "Не удалось запустить Мицу: ${e.localizedMessage ?: "ошибка службы"}"
+        }
     }
 
     private fun addContactDialog() {
@@ -106,5 +128,9 @@ class MainActivity : Activity() {
                 textSize = 17f; setTextColor(Color.WHITE); setPadding(0, 8, 0, 8)
             })
         }
+    }
+
+    companion object {
+        private const val REQUEST_AUDIO = 77
     }
 }
