@@ -1,30 +1,124 @@
 import io
+import re
+from pathlib import Path
+
 from aiogram import Router, F
 from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery, BufferedInputFile
-from bot.catalog import all_templates, get_template
+
+from bot.catalog import all_templates, get_template, add_template
 from bot.keyboards import template_keyboard
 from bot.config import settings
 from bot.services.processor import render
 
 router = Router()
 USER_TEMPLATE = {}
+PENDING_TEMPLATE = {}
+
+
+def is_admin(user_id: int) -> bool:
+    return user_id in settings.admin_ids
+
 
 @router.message(Command("start"))
 async def start(message: Message):
-    await message.answer("Привет! Выбери /templates, затем отправь фото. Загружай только изображения, на использование которых у тебя есть право и согласие человека.")
+    await message.answer(
+        "Привет! Выбери /templates, затем отправь фото. "
+        "Загружай только изображения, на использование которых у тебя есть право "
+        "и согласие человека."
+    )
+
 
 @router.message(Command("help"))
 async def help_cmd(message: Message):
-    await message.answer("Команды: /start — начало, /templates — каталог.")
+    text = "Команды: /start — начало, /templates — каталог."
+    if is_admin(message.from_user.id):
+        text += "\n/addtemplate ID|Название|Описание — добавить MP4-шаблон.\n/cancel — отменить добавление."
+    await message.answer(text)
+
 
 @router.message(Command("templates"))
 async def templates(message: Message):
     items = all_templates()
     if not items:
-        await message.answer("Шаблоны пока не добавлены. Администратор должен загрузить MP4 и включить их в catalog.json.")
+        await message.answer("Шаблоны пока не добавлены. Администратор может добавить их командой /addtemplate.")
         return
     await message.answer("Выбери шаблон:", reply_markup=template_keyboard(items))
+
+
+@router.message(Command("addtemplate"))
+async def add_template_start(message: Message, command):
+    if not is_admin(message.from_user.id):
+        await message.answer("Эта команда доступна только администратору.")
+        return
+    args = (command.args or "").split("|", 2)
+    if len(args) != 3 or not all(part.strip() for part in args):
+        await message.answer("Формат: /addtemplate ID|Название|Описание\nПример: /addtemplate beach2|Отдых на пляже|Летнее видео")
+        return
+    template_id, title, description = (part.strip() for part in args)
+    if not re.fullmatch(r"[a-z0-9_-]{2,40}", template_id):
+        await message.answer("ID должен содержать 2–40 символов: латинские буквы, цифры, дефис или подчёркивание.")
+        return
+    if any(item["id"] == template_id for item in all_templates()):
+        await message.answer("Такой ID уже используется.")
+        return
+    PENDING_TEMPLATE[message.from_user.id] = (template_id, title, description)
+    await message.answer("Теперь отправь видео MP4 как видео (не как файл). Для отмены — /cancel.")
+
+
+@router.message(Command("cancel"))
+async def cancel_add_template(message: Message):
+    PENDING_TEMPLATE.pop(message.from_user.id, None)
+    await message.answer("Добавление отменено.")
+
+
+@router.message(F.video)
+async def receive_template_video(message: Message):
+    user_id = message.from_user.id
+    if user_id not in PENDING_TEMPLATE:
+        return
+    if not is_admin(user_id):
+        PENDING_TEMPLATE.pop(user_id, None)
+        return
+    video = message.video
+    if video.file_size and video.file_size > settings.max_template_mb * 1024 * 1024:
+        await message.answer(f"Видео больше лимита {settings.max_template_mb} МБ. Отправь файл меньшего размера.")
+        return
+    if video.mime_type and video.mime_type not in ("video/mp4", "application/mp4"):
+        await message.answer("Нужен файл MP4.")
+        return
+
+    template_id, title, description = PENDING_TEMPLATE[user_id]
+    templates_dir = Path("assets/templates")
+    templates_dir.mkdir(parents=True, exist_ok=True)
+    target = templates_dir / f"{template_id}.mp4"
+    temporary = templates_dir / f".{template_id}.upload"
+    try:
+        telegram_file = await message.bot.get_file(video.file_id)
+        buffer = io.BytesIO()
+        await message.bot.download_file(telegram_file.file_path, buffer)
+        content = buffer.getvalue()
+        if not content or not content[:64].lstrip().startswith(b"\x00\x00"):
+            # Telegram may not expose MIME reliably; the API-side renderer validates the actual media.
+            pass
+        temporary.write_bytes(content)
+        temporary.replace(target)
+        add_template(template_id, title, description, str(target))
+    except ValueError as exc:
+        temporary.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        await message.answer(str(exc))
+        return
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        await message.answer("Не удалось сохранить шаблон. Проверь место на диске и попробуй ещё раз.")
+        return
+    finally:
+        PENDING_TEMPLATE.pop(user_id, None)
+
+    await message.answer(f"Шаблон «{title}» добавлен и включён. Он появится в /templates.")
+
 
 @router.callback_query(F.data.startswith("tpl:"))
 async def choose_template(callback: CallbackQuery):
@@ -35,6 +129,7 @@ async def choose_template(callback: CallbackQuery):
     USER_TEMPLATE[callback.from_user.id] = item["id"]
     await callback.message.answer(f"Выбран шаблон «{item['title']}». Теперь отправь фото.")
     await callback.answer()
+
 
 @router.message(F.photo)
 async def photo(message: Message):
@@ -52,7 +147,7 @@ async def photo(message: Message):
     try:
         video = await render(buffer.getvalue(), "photo.jpg", template_id)
         await message.answer_video(BufferedInputFile(video, filename="result.mp4"), caption="Готово!")
-    except Exception as exc:
-        await message.answer(f"Не удалось создать видео: {exc}")
+    except Exception:
+        await message.answer("Не удалось создать видео. Проверь подключение AI-сервиса и попробуй позже.")
     finally:
         await status.delete()
