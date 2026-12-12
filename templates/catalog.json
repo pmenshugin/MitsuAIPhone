@@ -1,0 +1,5 @@
+[
+  {"id":"beach","title":"Пляж и отдых","description":"Летний ролик","file":"assets/templates/beach.mp4","enabled":false},
+  {"id":"cinema","title":"Кино-сцена","description":"Кинематографичный ролик","file":"assets/templates/cinema.mp4","enabled":false},
+  {"id":"pilot","title":"Пилот","description":"Кабина самолёта","file":"assets/templates/pilot.mp4","enabled":false}
+]

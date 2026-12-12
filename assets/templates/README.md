@@ -1,0 +1,1 @@
+Добавьте сюда MP4-шаблоны, на которые у вас есть права. Включите их в templates/catalog.json (enabled: true).
