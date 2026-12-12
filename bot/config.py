@@ -25,6 +25,7 @@ class Settings:
     max_photo_mb: int = int(os.getenv("MAX_PHOTO_MB", "15"))
     admin_ids: frozenset[int] = _admin_ids()
     max_template_mb: int = int(os.getenv("MAX_TEMPLATE_MB", "20"))
+    max_template_seconds: float = float(os.getenv("MAX_TEMPLATE_SECONDS", "5"))
 
 
 settings = Settings()
