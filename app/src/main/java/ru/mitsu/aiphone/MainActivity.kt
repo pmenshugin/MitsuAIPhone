@@ -69,7 +69,7 @@ class MainActivity : Activity() {
         statusReceiver = receiver
         val filter = IntentFilter(MitsuListeningService.ACTION_STATUS)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(receiver, filter)
+        else registerReceiver(receiver, filter)
     }
 
     override fun onPause() {
