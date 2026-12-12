@@ -136,15 +136,25 @@ async def photo(message: Message):
     if not template_id:
         await message.answer("Сначала выбери шаблон командой /templates.")
         return
+    template = get_template(template_id)
+    if not template:
+        USER_TEMPLATE.pop(message.from_user.id, None)
+        await message.answer("Этот шаблон больше недоступен. Выбери другой через /templates.")
+        return
     file = await message.bot.get_file(message.photo[-1].file_id)
     if file.file_size and file.file_size > settings.max_photo_mb * 1024 * 1024:
         await message.answer("Фото слишком большое.")
         return
     buffer = io.BytesIO()
     await message.bot.download_file(file.file_path, buffer)
+    try:
+        template_video = Path(template["file"]).read_bytes()
+    except OSError:
+        await message.answer("Файл выбранного шаблона не найден на сервере.")
+        return
     status = await message.answer("Создаю видео…")
     try:
-        video = await render(buffer.getvalue(), "photo.jpg", template_id)
+        video = await render(buffer.getvalue(), "photo.jpg", template_id, template_video)
         await message.answer_video(BufferedInputFile(video, filename="result.mp4"), caption="Готово!")
     except Exception:
         await message.answer("Не удалось создать видео. Проверь подключение AI-сервиса и попробуй позже.")
