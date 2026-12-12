@@ -56,7 +56,7 @@ class MainActivity : Activity() {
             text = "Добавить контакт"; setOnClickListener { addContactDialog() }
         }
         val hint = TextView(this).apply {
-            text = "Мицу: скажи «Мицу, позвони Ивану».\nАлиса: нажми кнопку выше и попроси позвонить контакту.\nДля Алисы контакт должен быть сохранён в телефонной книге Android."
+            text = "Мицу: скажи «Мицу, позвони Ивану».\nАлиса: открой Яндекс, активируй Алису фразой «Слушай, Алиса», затем скажи «Позвони Ивану».\nДля звонков Алисе нужны вход в аккаунт Яндекса, доступ к контактам и контакт, сохранённый в телефонной книге Android."
             setTextColor(Color.LTGRAY); setPadding(0, 14, 0, 18)
         }
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -68,23 +68,20 @@ class MainActivity : Activity() {
     }
 
     private fun openAlice() {
+        // Launch Yandex explicitly. An implicit VOICE_ASSIST intent can be handled
+        // by Google or another assistant and send the spoken request to web search.
         try {
-            val assist = Intent("android.intent.action.VOICE_ASSIST").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (assist.resolveActivity(packageManager) != null) {
-                startActivity(assist)
-                status.text = "Запускаю голосового помощника"
-                return
-            }
             val launch = packageManager.getLaunchIntentForPackage("ru.yandex.searchplugin")
             if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivity(launch)
-                status.text = "Открыта Алиса от Яндекса"
+                status.text = "Открыт Яндекс. Активируй Алису и скажи: «Позвони Ивану»."
             } else {
-                status.text = "Не найдено приложение Яндекс. Установи Алису и повтори."
-                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=ru.yandex.searchplugin")))
+                status.text = "Не найдено приложение Яндекс. Установи «Яндекс — с Алисой AI»."
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://yandex.ru/app")))
             }
         } catch (e: Exception) {
-            status.text = "Не удалось открыть Алису: ${e.localizedMessage ?: "ошибка"}"
+            status.text = "Не удалось открыть Яндекс: ${e.localizedMessage ?: "ошибка"}"
         }
     }
 
