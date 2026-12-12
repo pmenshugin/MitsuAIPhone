@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from magic_hour import Client
+from mutagen.mp4 import MP4
 
 from bot.config import settings
 
@@ -26,6 +27,15 @@ def _render_sync(photo: bytes, filename: str, template_id: str, template_video: 
         photo_path.write_bytes(photo)
         video_path.write_bytes(template_video)
 
+        # Magic Hour requires end_seconds; read the actual MP4 duration so
+        # short templates are not accidentally requested beyond their length.
+        try:
+            duration = float(MP4(str(video_path)).info.length)
+        except Exception as exc:
+            raise RuntimeError("Не удалось определить длительность MP4-шаблона. Проверь, что файл корректный.") from exc
+        if duration <= 0:
+            raise RuntimeError("У MP4-шаблона некорректная длительность.")
+
         client = Client(token=settings.magic_hour_api_key)
         result = client.v1.face_swap.generate(
             assets={
@@ -35,6 +45,7 @@ def _render_sync(photo: bytes, filename: str, template_id: str, template_video: 
                 "face_swap_mode": "all-faces",
             },
             start_seconds=0,
+            end_seconds=duration,
             name=f"Mitsu - {template_id}",
             wait_for_completion=True,
             download_outputs=True,
