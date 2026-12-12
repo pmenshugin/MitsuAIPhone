@@ -35,9 +35,16 @@ def _render_sync(photo: bytes, filename: str, template_id: str, template_video: 
             raise RuntimeError("Не удалось определить длительность MP4-шаблона. Проверь, что файл корректный.") from exc
         if duration <= 0:
             raise RuntimeError("У MP4-шаблона некорректная длительность.")
+        if duration > settings.max_template_seconds:
+            raise RuntimeError(
+                f"Шаблон длится {duration:.1f} сек. Для защиты от больших расходов "
+                f"Mitsu обрабатывает ролики не длиннее {settings.max_template_seconds} сек. "
+                "Обрежь видео и добавь его как новый шаблон."
+            )
 
         client = Client(token=settings.magic_hour_api_key)
-        result = client.v1.face_swap.generate(
+        try:
+            result = client.v1.face_swap.generate(
             assets={
                 "image_file_path": str(photo_path),
                 "video_file_path": str(video_path),
@@ -50,7 +57,16 @@ def _render_sync(photo: bytes, filename: str, template_id: str, template_video: 
             wait_for_completion=True,
             download_outputs=True,
             download_directory=str(output_dir),
-        )
+            )
+        except Exception as exc:
+            error_text = str(exc)
+            if "insufficient_credits" in error_text.lower() or "status_code: 402" in error_text.lower() or "402" in error_text:
+                raise RuntimeError(
+                    "В Magic Hour недостаточно кредитов для этого видео. "
+                    "Сократи длительность шаблона или пополни баланс Magic Hour. "
+                    f"Ответ сервиса: {error_text}"
+                ) from exc
+            raise
 
         if result.status != "complete":
             error = getattr(result, "error", None)
