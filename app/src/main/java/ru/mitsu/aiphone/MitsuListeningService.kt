@@ -52,7 +52,8 @@ class MitsuListeningService : Service() {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true).build()
         startForeground(12, notification)
-        reportStatus("Служба запущена. Подключаю распознавание…")\n        beginListening()
+        reportStatus("Служба запущена. Подключаю распознавание…")
+        beginListening()
     }
 
     private fun createChannel() {
@@ -84,7 +85,8 @@ class MitsuListeningService : Service() {
                 override fun onPartialResults(partialResults: Bundle?) {
                     val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty()
-                    if (phrase.isNotBlank()) reportStatus("Слышу: $phrase")\n                    if (!waitingForCommand && containsWakeWord(phrase) && !wakeTonePlayed) {
+                    if (phrase.isNotBlank()) reportStatus("Слышу: $phrase")
+                    if (!waitingForCommand && containsWakeWord(phrase) && !wakeTonePlayed) {
                         wakeTonePlayed = true
                         tones.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
                     }
