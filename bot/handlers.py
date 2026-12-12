@@ -3,10 +3,10 @@ import re
 from pathlib import Path
 
 from aiogram import Router, F
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import Message, CallbackQuery, BufferedInputFile
 
-from bot.catalog import all_templates, get_template, add_template
+from bot.catalog import all_templates, get_template, add_template, template_id_exists
 from bot.keyboards import template_keyboard
 from bot.config import settings
 from bot.services.processor import render
@@ -47,7 +47,7 @@ async def templates(message: Message):
 
 
 @router.message(Command("addtemplate"))
-async def add_template_start(message: Message, command):
+async def add_template_start(message: Message, command: CommandObject):
     if not is_admin(message.from_user.id):
         await message.answer("Эта команда доступна только администратору.")
         return
@@ -59,7 +59,7 @@ async def add_template_start(message: Message, command):
     if not re.fullmatch(r"[a-z0-9_-]{2,40}", template_id):
         await message.answer("ID должен содержать 2–40 символов: латинские буквы, цифры, дефис или подчёркивание.")
         return
-    if any(item["id"] == template_id for item in all_templates()):
+    if template_id_exists(template_id):
         await message.answer("Такой ID уже используется.")
         return
     PENDING_TEMPLATE[message.from_user.id] = (template_id, title, description)
@@ -98,9 +98,8 @@ async def receive_template_video(message: Message):
         buffer = io.BytesIO()
         await message.bot.download_file(telegram_file.file_path, buffer)
         content = buffer.getvalue()
-        if not content or not content[:64].lstrip().startswith(b"\x00\x00"):
-            # Telegram may not expose MIME reliably; the API-side renderer validates the actual media.
-            pass
+        if len(content) < 12 or content[4:8] != b"ftyp":
+            raise ValueError("Файл не похож на MP4. Отправь видео в формате MP4.")
         temporary.write_bytes(content)
         temporary.replace(target)
         add_template(template_id, title, description, str(target))
