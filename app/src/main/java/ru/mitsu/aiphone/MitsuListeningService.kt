@@ -14,6 +14,7 @@ class MitsuListeningService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private lateinit var tones: ToneGenerator
     private var waitingForCommand = false
+    private var wakeTonePlayed = false
     private var restarting = false
     private val handler = Handler(Looper.getMainLooper())
     private val channel = "mitsu_listener"
@@ -49,18 +50,20 @@ class MitsuListeningService : Service() {
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onError(error: Int) { scheduleRestart() }
+                override fun onError(error: Int) { scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 700) }
                 override fun onResults(results: Bundle?) {
                     val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val phrase = texts?.firstOrNull()?.lowercase(Locale("ru")) ?: ""
-                    handlePhrase(phrase); scheduleRestart(350)
+                    val phrase = texts?.firstOrNull().orEmpty()
+                    handlePhrase(phrase)
+                    wakeTonePlayed = false
+                    scheduleRestart(400)
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull()?.lowercase(Locale("ru")) ?: ""
-                    if (!waitingForCommand && phrase.contains("мицу")) {
-                        waitingForCommand = true
-                        tones.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
+                        ?.firstOrNull().orEmpty()
+                    if (!waitingForCommand && containsWakeWord(phrase) && !wakeTonePlayed) {
+                        wakeTonePlayed = true
+                        tones.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
                     }
                 }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -68,29 +71,55 @@ class MitsuListeningService : Service() {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ru-RU")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                // Do not force offline mode: many Huawei devices lack the offline Russian model.
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             }
             recognizer?.startListening(intent)
         } catch (_: Exception) { scheduleRestart(1500) }
     }
 
+    private fun normalize(raw: String): String =
+        raw.lowercase(Locale("ru")).replace("ё", "е")
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+
+    private fun containsWakeWord(raw: String): Boolean {
+        val phrase = normalize(raw)
+        return phrase.contains("мицу") || phrase.contains("митсу") ||
+            phrase.contains("ми цу") || phrase.contains("митцу")
+    }
+
     private fun handlePhrase(raw: String) {
-        val phrase = raw.replace("ё", "е")
-        if (!waitingForCommand && phrase.contains("мицу")) {
-            waitingForCommand = true
-            tones.startTone(ToneGenerator.TONE_PROP_BEEP, 160)
-            val afterWake = phrase.substringAfter("мицу").trim()
-            if (afterWake.isNotBlank()) processCommand(afterWake)
+        val phrase = normalize(raw)
+        if (!waitingForCommand) {
+            val wake = listOf("мицу", "митсу", "ми цу", "митцу")
+                .map { it to phrase.indexOf(it) }
+                .filter { it.second >= 0 }
+                .minByOrNull { it.second }
+            if (wake != null) {
+                waitingForCommand = true
+                if (!wakeTonePlayed) tones.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
+                val afterWake = phrase.substring(wake.second + wake.first.length).trim()
+                if (afterWake.isNotBlank()) processCommand(afterWake)
+                else handler.postDelayed({
+                    if (waitingForCommand) {
+                        waitingForCommand = false
+                        speak("Не услышала команду. Повторите Мицу.")
+                    }
+                }, 7000)
+            }
             return
         }
-        if (waitingForCommand) processCommand(phrase)
+        processCommand(phrase)
     }
 
     private fun processCommand(command: String) {
         waitingForCommand = false
-        val normalized = command.replace("ё", "е").replace("пожалуйста", "").removePrefix("мицу").trim()
+        handler.removeCallbacksAndMessages(null)
+        val normalized = normalize(command).replace("пожалуйста", "").trim()
         if (normalized.isBlank()) { waitingForCommand = true; speak("Я слушаю"); return }
         when {
             normalized.contains("позвони") || normalized.contains("набери") -> {
@@ -142,7 +171,10 @@ class MitsuListeningService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null); recognizer?.destroy(); ttsRef?.shutdown(); tones.release()
+        handler.removeCallbacksAndMessages(null)
+        recognizer?.destroy()
+        ttsRef?.shutdown()
+        tones.release()
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
