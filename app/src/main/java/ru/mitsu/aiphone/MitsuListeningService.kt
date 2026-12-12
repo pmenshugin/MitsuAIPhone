@@ -18,6 +18,29 @@ class MitsuListeningService : Service() {
     private var restarting = false
     private val handler = Handler(Looper.getMainLooper())
     private val channel = "mitsu_listener"
+    private val statusPrefs by lazy { getSharedPreferences("mitsu_diagnostics", MODE_PRIVATE) }
+
+    private fun reportStatus(message: String) {
+        statusPrefs.edit().putString("status", message).apply()
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_STATUS, message))
+    }
+
+    private fun errorDescription(error: Int): String {
+        val label = when (error) {
+            SpeechRecognizer.ERROR_AUDIO -> "ошибка аудиозаписи"
+            SpeechRecognizer.ERROR_CLIENT -> "ошибка клиента распознавания"
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "нет разрешения на микрофон"
+            SpeechRecognizer.ERROR_NETWORK -> "ошибка сети"
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "тайм-аут сети"
+            SpeechRecognizer.ERROR_NO_MATCH -> "речь не распознана"
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "сервис распознавания занят"
+            SpeechRecognizer.ERROR_SERVER -> "ошибка сервера распознавания"
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "не услышана речь"
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "слишком много запросов"
+            else -> "неизвестная ошибка"
+        }
+        return "$label (код $error)"
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -29,7 +52,7 @@ class MitsuListeningService : Service() {
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setOngoing(true).build()
         startForeground(12, notification)
-        beginListening()
+        reportStatus("Служба запущена. Подключаю распознавание…")\n        beginListening()
     }
 
     private fun createChannel() {
@@ -40,7 +63,7 @@ class MitsuListeningService : Service() {
     }
 
     private fun beginListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { reportStatus("На телефоне не найден сервис распознавания речи.") ; return }
         try {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createSpeechRecognizer(this)
@@ -50,7 +73,7 @@ class MitsuListeningService : Service() {
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onError(error: Int) { scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 700) }
+                override fun onError(error: Int) { reportStatus("Ошибка распознавания: ${errorDescription(error)}. Перезапускаю…"); scheduleRestart(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200 else 700) }
                 override fun onResults(results: Bundle?) {
                     val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val phrase = texts?.firstOrNull().orEmpty()
@@ -61,7 +84,7 @@ class MitsuListeningService : Service() {
                 override fun onPartialResults(partialResults: Bundle?) {
                     val phrase = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull().orEmpty()
-                    if (!waitingForCommand && containsWakeWord(phrase) && !wakeTonePlayed) {
+                    if (phrase.isNotBlank()) reportStatus("Слышу: $phrase")\n                    if (!waitingForCommand && containsWakeWord(phrase) && !wakeTonePlayed) {
                         wakeTonePlayed = true
                         tones.startTone(ToneGenerator.TONE_PROP_BEEP, 180)
                     }
@@ -78,7 +101,7 @@ class MitsuListeningService : Service() {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             }
             recognizer?.startListening(intent)
-        } catch (_: Exception) { scheduleRestart(1500) }
+        } catch (e: Exception) { reportStatus("Не удалось запустить распознавание: ${e.localizedMessage ?: e.javaClass.simpleName}"); scheduleRestart(1500) }
     }
 
     private fun normalize(raw: String): String =
@@ -178,4 +201,9 @@ class MitsuListeningService : Service() {
         super.onDestroy()
     }
     override fun onBind(intent: Intent?) = null
+
+    companion object {
+        const val ACTION_STATUS = "ru.mitsu.aiphone.STATUS"
+        const val EXTRA_STATUS = "status"
+    }
 }
