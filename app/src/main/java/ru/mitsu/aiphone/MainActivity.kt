@@ -69,7 +69,7 @@ class MainActivity : Activity() {
 
     private fun openAlice() {
         try {
-            val assist = Intent(Intent.ACTION_VOICE_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val assist = Intent("android.intent.action.VOICE_ASSIST").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (assist.resolveActivity(packageManager) != null) {
                 startActivity(assist)
                 status.text = "Запускаю голосового помощника"
