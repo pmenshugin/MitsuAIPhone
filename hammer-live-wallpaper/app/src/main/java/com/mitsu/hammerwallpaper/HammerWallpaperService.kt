@@ -69,46 +69,46 @@ class HammerWallpaperService : WallpaperService() {
             c.scale(scale, scale)
             val swing = sin(t*7f)*5f
             // ground shadow
-            oval(c,0f,5f,36f,7f,0x55000000)
+            oval(c,0f,5f,36f,7f,0x55000000.toInt())
             // legs and heavy boots
-            line(c,-10f,-48f+swing,-15f,-8f,0xff263342,13f)
-            line(c,10f,-48f-swing,15f,-8f,0xff354252,13f)
-            oval(c,-19f,-5f,13f,6f,0xff171b20); oval(c,17f,-5f,13f,6f,0xff171b20)
+            line(c,-10f,-48f+swing,-15f,-8f,0xff263342.toInt(),13f)
+            line(c,10f,-48f-swing,15f,-8f,0xff354252.toInt(),13f)
+            oval(c,-19f,-5f,13f,6f,0xff171b20.toInt()); oval(c,17f,-5f,13f,6f,0xff171b20.toInt())
             // trousers highlights
-            line(c,-10f,-42f,-12f,-17f,0xff596574,2f)
-            line(c,10f,-42f,13f,-17f,0xff657180,2f)
+            line(c,-10f,-42f,-12f,-17f,0xff596574.toInt(),2f)
+            line(c,10f,-42f,13f,-17f,0xff657180.toInt(),2f)
             // torso work jacket / hi-vis vest
             val body = Path().apply { moveTo(-20f,-112f); lineTo(19f,-112f); lineTo(25f,-52f); lineTo(-24f,-52f); close() }
-            paint.shader = LinearGradient(-20f,-110f,24f,-55f, if(repair) intArrayOf(0xff176caa,0xff073c69) else intArrayOf(0xffffb52e,0xffb95a12),null,Shader.TileMode.CLAMP)
+            paint.shader = LinearGradient(-20f,-110f,24f,-55f, if(repair) intArrayOf(0xff176caa.toInt(),0xff073c69.toInt()) else intArrayOf(0xffffb52e.toInt(),0xffb95a12.toInt()),null,Shader.TileMode.CLAMP)
             c.drawPath(body,paint); paint.shader=null
             // reflective strips
-            line(c,-16f,-86f,18f,-86f,0xfff5e7b5,4f)
-            line(c,-15f,-68f,19f,-68f,0xfff5e7b5,4f)
+            line(c,-16f,-86f,18f,-86f,0xfff5e7b5.toInt(),4f)
+            line(c,-15f,-68f,19f,-68f,0xfff5e7b5.toInt(),4f)
             // arms
-            line(c,-18f,-104f,-31f,-73f,0xffc98d67,10f)
-            line(c,18f,-104f,29f,-80f,0xffc98d67,10f)
+            line(c,-18f,-104f,-31f,-73f,0xffc98d67.toInt(),10f)
+            line(c,18f,-104f,29f,-80f,0xffc98d67.toInt(),10f)
             // neck and head
-            fill(0xffbd805e); c.drawRoundRect(-6f,-123f,7f,-108f,4f,4f,paint)
-            oval(c,0f,-137f,16f,19f,0xffd69a73)
+            fill(0xffbd805e.toInt()); c.drawRoundRect(-6f,-123f,7f,-108f,4f,4f,paint)
+            oval(c,0f,-137f,16f,19f,0xffd69a73.toInt())
             // face details
-            oval(c,-6f,-140f,2f,2f,0xff29221f); oval(c,6f,-140f,2f,2f,0xff29221f)
-            line(c,-5f,-128f,5f,-128f,0xff704331,1.8f)
+            oval(c,-6f,-140f,2f,2f,0xff29221f.toInt()); oval(c,6f,-140f,2f,2f,0xff29221f.toInt())
+            line(c,-5f,-128f,5f,-128f,0xff704331.toInt(),1.8f)
             // helmet
-            fill(0xffe6a51e); c.drawRoundRect(-18f,-159f,18f,-147f,8f,8f,paint)
-            oval(c,0f,-157f,20f,7f,0xffffc83d)
-            line(c,-18f,-150f,18f,-150f,0xff9a6515,2f)
+            fill(0xffe6a51e.toInt()); c.drawRoundRect(-18f,-159f,18f,-147f,8f,8f,paint)
+            oval(c,0f,-157f,20f,7f,0xffffc83d.toInt())
+            line(c,-18f,-150f,18f,-150f,0xff9a6515.toInt(),2f)
             // tool belt
-            line(c,-19f,-57f,20f,-57f,0xff3a2a20,5f)
-            oval(c,9f,-57f,4f,4f,0xffd5a34c)
+            line(c,-19f,-57f,20f,-57f,0xff3a2a20.toInt(),5f)
+            oval(c,9f,-57f,4f,4f,0xffd5a34c.toInt())
             // hammer in hand; repairer carries a spanner
             if (!repair) {
                 val raise = if (t%5f < 2.7f) sin(t*2f)*15f else -35f
-                line(c,27f,-80f,42f,-112f+raise,0xff80502c,5f)
-                line(c,35f,-121f+raise,52f,-115f+raise,0xff59616a,9f)
-                line(c,35f,-121f+raise,30f,-111f+raise,0xff8a9299,5f)
+                line(c,27f,-80f,42f,-112f+raise,0xff80502c.toInt(),5f)
+                line(c,35f,-121f+raise,52f,-115f+raise,0xff59616a.toInt(),9f)
+                line(c,35f,-121f+raise,30f,-111f+raise,0xff8a9299.toInt(),5f)
             } else {
-                line(c,27f,-80f,39f,-109f,0xff80502c,5f)
-                line(c,31f,-113f,48f,-113f,0xffb8c2c8,5f)
+                line(c,27f,-80f,39f,-109f,0xff80502c.toInt(),5f)
+                line(c,31f,-113f,48f,-113f,0xffb8c2c8.toInt(),5f)
             }
             c.restore()
         }
@@ -143,7 +143,7 @@ class HammerWallpaperService : WallpaperService() {
                     val floor=h*0.82f
                     val cycle=elapsed
                     // A restrained workshop glow/shadow at the bottom, leaving icons legible.
-                    val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=LinearGradient(0f,floor-100f,0f,h,0x00000000,0x33232a31,Shader.TileMode.CLAMP) }
+                    val glow=Paint(Paint.ANTI_ALIAS_FLAG).apply { shader=LinearGradient(0f,floor-100f,0f,h,0x00000000.toInt(),0x33232a31.toInt(),Shader.TileMode.CLAMP) }
                     c.drawRect(0f,floor-100f,w,h,glow)
                     val firstX = when {
                         cycle<5f -> -30f+(w*0.48f+30f)*(cycle/5f)
